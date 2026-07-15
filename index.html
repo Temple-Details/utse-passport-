@@ -1839,12 +1839,7 @@ function saveMotiUrl() {
   }
   postToSheets(i);
   closeMotiModal();
-  const tblBtn = document.querySelector(`button[onclick="openMotiModal(${i})"]`);
-  if(tblBtn){
-    tblBtn.style.background = link ? '#dbeafe' : '#f1f5f9';
-    tblBtn.style.color = link ? '#1d4ed8' : '#9ca3af';
-    tblBtn.textContent = link ? '📎 ดูมติ' : '+ ใส่มติ';
-  }
+  renderStatusTable();
 }
 function tblCancel(i) {
   if (requests[i]._prevStatus !== undefined) {
@@ -1972,7 +1967,7 @@ function tblMarkDirty(i) {
   if (cancel) { cancel.style.visibility='visible'; cancel.style.pointerEvents='auto'; }
   const val = document.getElementById('tbl-status-'+i) ? document.getElementById('tbl-status-'+i).value : '';
   const dateInput = document.getElementById('tbl-date-'+i);
-  if (dateInput && (val === 'sent' || val === 'sent_stdp')) {
+  if (dateInput && (val === 'sent' || val === 'sent_stdp' || val === 'approved')) {
     const now = new Date();
     const dd = String(now.getDate()).padStart(2,'0');
     const mm = String(now.getMonth()+1).padStart(2,'0');
@@ -1983,7 +1978,7 @@ function tblMarkDirty(i) {
 function tblSave(i) {
   const val = document.getElementById('tbl-status-'+i).value;
   requests[i].status = val;
-  if (val === 'sent' || val === 'sent_stdp') {
+  if (val === 'sent' || val === 'sent_stdp' || val === 'approved') {
     const dateInput = document.getElementById('tbl-date-'+i);
     if (dateInput && dateInput.value.trim()) {
       requests[i].statusText = dateInput.value.trim();
