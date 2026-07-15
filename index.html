@@ -1597,7 +1597,7 @@ function renderStatusTable(filtered){
               ${Object.entries(STATUS_CONFIG).map(([k,v])=>`<option value="${k}" ${r.status===k?'selected':''} style="background:${(STATUS_COLORS[k]||{bg:'#f1f5f9'}).bg};color:${(STATUS_COLORS[k]||{color:'#374151'}).color};font-weight:600">${v.label}</option>`).join('')}
             </select>
           </div>
-          ${(r.status === 'sent' || r.status === 'sent_stdp') ? `<input id="tbl-date-${globalIdx}" value="${extractStatusDate(r.statusText)||''}" placeholder="DD.MM.YY" oninput="tblMarkDirty(${globalIdx})" style="margin-top:4px;width:90px;padding:3px 6px;border:1.5px solid #e5e7eb;border-radius:6px;font-size:0.75rem;font-family:monospace;text-align:center;color:#6b7280">` : ''}
+          ${(r.status === 'sent' || r.status === 'sent_stdp' || r.status === 'approved') ? `<input id="tbl-date-${globalIdx}" value="${extractStatusDate(r.statusText)||''}" placeholder="DD.MM.YY" oninput="tblMarkDirty(${globalIdx})" style="margin-top:4px;width:90px;padding:3px 6px;border:1.5px solid #e5e7eb;border-radius:6px;font-size:0.75rem;font-family:monospace;text-align:center;color:#6b7280">` : ''}
         </td>`
       : `<td style="text-align:center"><span class="badge ${s.cls}">${s.label}${extractStatusDate(r.statusText) ? `<span style="font-weight:400;opacity:0.75;margin-left:5px">${extractStatusDate(r.statusText)}</span>` : ''}</span></td>`;
 
