@@ -1511,7 +1511,8 @@ function sortBy(col) {
   filterTable();
 }
 
-function isNewReq(r){ return r.status === 'waiting'; }
+const NEW_CUTOFF_MS = new Date('2026-07-01').getTime();
+function isNewReq(r){ return r.status === 'waiting' && r.dateMs > NEW_CUTOFF_MS; }
 
 function renderStatsBar() {
   const bar = document.getElementById('stats-bar');
