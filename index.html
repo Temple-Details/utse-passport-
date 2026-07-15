@@ -1833,13 +1833,31 @@ function saveMotiUrl() {
     const mm=String(now.getMonth()+1).padStart(2,'0');
     const yy=String(now.getFullYear()+543).slice(-2);
     requests[i].statusText=`${dd}.${mm}.${yy}`;
-    const sel = document.querySelector(`[data-status-select="${i}"]`);
-    if (sel) { sel.value = 'approved'; colorSelect(sel); }
+  }
+  closeMotiModal();
+
+  const sel = document.getElementById('tbl-status-'+i);
+  if (sel) {
+    sel.value = requests[i].status;
+    colorSelect(sel);
+    let dateInput = document.getElementById('tbl-date-'+i);
+    if (!dateInput && requests[i].status === 'approved') {
+      dateInput = document.createElement('input');
+      dateInput.id = 'tbl-date-'+i;
+      dateInput.placeholder = 'DD.MM.YY';
+      dateInput.oninput = () => tblMarkDirty(i);
+      dateInput.style.cssText = 'margin-top:4px;width:90px;padding:3px 6px;border:1.5px solid #e5e7eb;border-radius:6px;font-size:0.75rem;font-family:monospace;text-align:center;color:#6b7280';
+      sel.closest('td').appendChild(dateInput);
+    }
+    if (dateInput) dateInput.value = requests[i].statusText || '';
+    const tblBtn = document.querySelector(`button[onclick="openMotiModal(${i})"]`);
+    if (tblBtn) {
+      tblBtn.style.background = link ? '#dbeafe' : '#f1f5f9';
+      tblBtn.style.color = link ? '#1d4ed8' : '#9ca3af';
+      tblBtn.textContent = link ? '📎 ดูมติ' : '+ ใส่มติ';
+    }
     tblMarkDirty(i);
   }
-  postToSheets(i);
-  closeMotiModal();
-  renderStatusTable();
 }
 function tblCancel(i) {
   if (requests[i]._prevStatus !== undefined) {
