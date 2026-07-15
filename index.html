@@ -1511,8 +1511,7 @@ function sortBy(col) {
   filterTable();
 }
 
-const NEW_DAYS = 3;
-function isNewReq(r){ return r.dateMs && (Date.now() - r.dateMs) < NEW_DAYS * 86400000; }
+function isNewReq(r){ return r.status === 'waiting'; }
 
 function renderStatsBar() {
   const bar = document.getElementById('stats-bar');
@@ -1828,7 +1827,11 @@ function saveMotiUrl() {
   const link = requests[i].motiLink;
   if (link && link.includes('http')) {
     requests[i].status = 'approved';
-    requests[i].statusText = '';
+    const now=new Date();
+    const dd=String(now.getDate()).padStart(2,'0');
+    const mm=String(now.getMonth()+1).padStart(2,'0');
+    const yy=String(now.getFullYear()+543).slice(-2);
+    requests[i].statusText=`${dd}.${mm}.${yy}`;
     const sel = document.querySelector(`[data-status-select="${i}"]`);
     if (sel) { sel.value = 'approved'; colorSelect(sel); }
     tblMarkDirty(i);
