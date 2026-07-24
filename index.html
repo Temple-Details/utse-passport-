@@ -175,7 +175,10 @@
   .filter-group { display: flex; flex-direction: column; gap: 3px; }
   .filter-label { font-size: 0.75rem; font-weight: 600; color: var(--text-muted); }
   .filter-select { padding: 0.6rem 0.85rem; border: 1.5px solid var(--border); border-radius: 8px; font-family: inherit; font-size: 0.88rem; }
-  .table-wrap { overflow-x: auto; }
+  .table-wrap { overflow-x: auto; margin-bottom: 24px; }
+  .floating-hscroll { position: fixed; bottom: 0; height: 14px; overflow-x: auto; overflow-y: hidden; background: #f1f5f9; border-top: 1px solid var(--border); z-index: 150; display: none; }
+  .floating-hscroll > div { height: 1px; }
+  @media (max-width: 640px) { .floating-hscroll { display: none !important; } }
   table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
   th { background: var(--primary); color: white; padding: 10px 12px; text-align: left; font-weight: 600; }
   td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
@@ -736,6 +739,7 @@
         <tbody id="status-tbody"></tbody>
       </table>
     </div>
+    <div class="floating-hscroll" id="floating-hscroll"><div id="floating-hscroll-inner"></div></div>
     <div class="card-list" id="card-list"></div>
     <div id="no-result" style="display:none;text-align:center;padding:2rem;color:var(--text-muted)">ไม่พบข้อมูลที่ค้นหา</div>
   </div>
@@ -2196,6 +2200,40 @@ const _mo = new MutationObserver(() => {
   document.body.style.overflow = document.querySelector('.modal-overlay.open') ? 'hidden' : '';
 });
 document.querySelectorAll('.modal-overlay').forEach(el => _mo.observe(el, { attributes: true, attributeFilter: ['class'] }));
+
+// floating horizontal scrollbar สำหรับตารางแอดมิน — โผล่เฉพาะตอนตารางกว้างเกินจอและอยู่ในมุมมอง
+(function(){
+  const wrap = document.querySelector('#page-status .table-wrap');
+  const bar = document.getElementById('floating-hscroll');
+  const inner = document.getElementById('floating-hscroll-inner');
+  if(!wrap || !bar || !inner) return;
+  const table = wrap.querySelector('table');
+  let syncing = false;
+
+  function update(){
+    const rect = wrap.getBoundingClientRect();
+    bar.style.left = rect.left + 'px';
+    bar.style.width = rect.width + 'px';
+    inner.style.width = wrap.scrollWidth + 'px';
+    const needsScroll = wrap.scrollWidth > wrap.clientWidth + 1;
+    const inView = rect.top < window.innerHeight && rect.bottom > 0;
+    bar.style.display = (needsScroll && inView) ? 'block' : 'none';
+  }
+
+  wrap.addEventListener('scroll', () => {
+    if(syncing) return;
+    syncing = true; bar.scrollLeft = wrap.scrollLeft; syncing = false;
+  });
+  bar.addEventListener('scroll', () => {
+    if(syncing) return;
+    syncing = true; wrap.scrollLeft = bar.scrollLeft; syncing = false;
+  });
+
+  window.addEventListener('scroll', update, { passive: true });
+  window.addEventListener('resize', update);
+  if(table && window.ResizeObserver) new ResizeObserver(update).observe(table);
+  update();
+})();
 </script>
 </body>
 </html>
