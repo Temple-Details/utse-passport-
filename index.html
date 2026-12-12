@@ -1949,11 +1949,11 @@ function confirmDelete() {
   }
 }
 function statusToSheetText(r) {
-  if (r.status === 'sent') return ('ส่งสำนักกำกับฯแล้ว ' + (r.statusText || '')).trim();
-  if (r.status === 'sent_stdp') return ('ส่งสำนัก ศ.ต.ภ. แล้ว ' + (r.statusText || '')).trim();
+  if (r.status === 'sent') return ('ส่งสำนักกำกับฯแล้ว ' + extractStatusDate(r.statusText)).trim();
+  if (r.status === 'sent_stdp') return ('ส่งสำนัก ศ.ต.ภ. แล้ว ' + extractStatusDate(r.statusText)).trim();
   if (r.status === 'incomplete') return 'เอกสารไม่ครบ';
   if (r.status === 'cancelled') return 'ยกเลิก';
-  if (r.status === 'approved') return 'ได้รับมติแล้ว';
+  if (r.status === 'approved') return ('ได้รับมติแล้ว ' + extractStatusDate(r.statusText)).trim();
   return 'รอดำเนินการ';
 }
 function postToSheets(i) {
