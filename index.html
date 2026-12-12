@@ -1598,11 +1598,11 @@ function renderStatusTable(filtered){
     const statusCell = isAdmin
       ? `<td style="text-align:center" onclick="event.stopPropagation()">
           <div style="display:flex;align-items:center;gap:6px;justify-content:center">
-            <select class="edit-select" id="tbl-status-${globalIdx}" data-status-select="${globalIdx}" onchange="colorSelect(this);tblMarkDirty(${globalIdx})" style="border-radius:8px;padding:4px 6px;font-size:0.8rem;border:1.5px solid #e5e7eb;cursor:pointer;font-weight:600;background:${(STATUS_COLORS[r.status]||{bg:'#f1f5f9'}).bg};color:${(STATUS_COLORS[r.status]||{color:'#374151'}).color}">
+            <select class="edit-select" id="tbl-status-${globalIdx}" data-status-select="${globalIdx}" onchange="colorSelect(this);tblMarkDirty(${globalIdx},true)" style="border-radius:8px;padding:4px 6px;font-size:0.8rem;border:1.5px solid #e5e7eb;cursor:pointer;font-weight:600;background:${(STATUS_COLORS[r.status]||{bg:'#f1f5f9'}).bg};color:${(STATUS_COLORS[r.status]||{color:'#374151'}).color}">
               ${Object.entries(STATUS_CONFIG).map(([k,v])=>`<option value="${k}" ${r.status===k?'selected':''} style="background:${(STATUS_COLORS[k]||{bg:'#f1f5f9'}).bg};color:${(STATUS_COLORS[k]||{color:'#374151'}).color};font-weight:600">${v.label}</option>`).join('')}
             </select>
           </div>
-          ${(r.status === 'sent' || r.status === 'sent_stdp' || r.status === 'approved') ? `<input id="tbl-date-${globalIdx}" value="${extractStatusDate(r.statusText)||''}" placeholder="DD.MM.YY" oninput="tblMarkDirty(${globalIdx})" style="margin-top:4px;width:90px;padding:3px 6px;border:1.5px solid #e5e7eb;border-radius:6px;font-size:0.75rem;font-family:monospace;text-align:center;color:#6b7280">` : ''}
+          ${(r.status === 'sent' || r.status === 'sent_stdp' || r.status === 'approved') ? dateFieldHtml(globalIdx, extractStatusDate(r.statusText)) : ''}
         </td>`
       : `<td style="text-align:center"><span class="badge ${s.cls}">${s.label}${extractStatusDate(r.statusText) ? `<span style="font-weight:400;opacity:0.75;margin-left:5px">${extractStatusDate(r.statusText)}</span>` : ''}</span></td>`;
 
@@ -1847,14 +1847,10 @@ function saveMotiUrl() {
     colorSelect(sel);
     let dateInput = document.getElementById('tbl-date-'+i);
     if (!dateInput && requests[i].status === 'approved') {
-      dateInput = document.createElement('input');
-      dateInput.id = 'tbl-date-'+i;
-      dateInput.placeholder = 'DD.MM.YY';
-      dateInput.oninput = () => tblMarkDirty(i);
-      dateInput.style.cssText = 'margin-top:4px;width:90px;padding:3px 6px;border:1.5px solid #e5e7eb;border-radius:6px;font-size:0.75rem;font-family:monospace;text-align:center;color:#6b7280';
-      sel.closest('td').appendChild(dateInput);
+      sel.closest('td').insertAdjacentHTML('beforeend', dateFieldHtml(i, ''));
+      dateInput = document.getElementById('tbl-date-'+i);
     }
-    if (dateInput) dateInput.value = requests[i].statusText || '';
+    if (dateInput) dateInput.value = extractStatusDate(requests[i].statusText);
     const tblBtn = document.querySelector(`button[onclick="openMotiModal(${i})"]`);
     if (tblBtn) {
       tblBtn.style.background = link ? '#dbeafe' : '#f1f5f9';
@@ -1983,14 +1979,19 @@ function postToSheets(i) {
     if (res.status !== 'ok') alert('บันทึกไม่สำเร็จ: ' + (res.message || 'ไม่ทราบสาเหตุ'));
   }).catch(err => { console.warn('postToSheets error:', err); alert('บันทึกไม่สำเร็จ: ' + err.message); });
 }
-function tblMarkDirty(i) {
+function tblMarkDirty(i, statusChanged) {
   const btn = document.getElementById('tbl-save-'+i);
   if (btn) { btn.style.visibility='visible'; btn.style.pointerEvents='auto'; }
   const cancel = document.getElementById('tbl-cancel-'+i);
   if (cancel) { cancel.style.visibility='visible'; cancel.style.pointerEvents='auto'; }
   const val = document.getElementById('tbl-status-'+i) ? document.getElementById('tbl-status-'+i).value : '';
-  const dateInput = document.getElementById('tbl-date-'+i);
-  if (dateInput && (val === 'sent' || val === 'sent_stdp' || val === 'approved')) {
+  let dateInput = document.getElementById('tbl-date-'+i);
+  if (statusChanged && (val === 'sent' || val === 'sent_stdp' || val === 'approved')) {
+    if (!dateInput) {
+      const sel = document.getElementById('tbl-status-'+i);
+      sel.closest('td').insertAdjacentHTML('beforeend', dateFieldHtml(i, ''));
+      dateInput = document.getElementById('tbl-date-'+i);
+    }
     const now = new Date();
     const dd = String(now.getDate()).padStart(2,'0');
     const mm = String(now.getMonth()+1).padStart(2,'0');
@@ -1998,6 +1999,113 @@ function tblMarkDirty(i) {
     dateInput.value = `${dd}.${mm}.${yy}`;
   }
 }
+// ใส่จุดคั่น วัน.เดือน.ปี ให้อัตโนมัติระหว่างพิมพ์
+function formatDateInput(el) {
+  // ถ้ากำลังแก้กลางข้อความ ไม่จัดรูปแบบ เพื่อไม่ให้เคอร์เซอร์กระโดด
+  if (el.selectionStart !== el.value.length) return;
+  const parts = [''];
+  for (const ch of el.value) {
+    let cur = parts[parts.length - 1];
+    if (ch >= '0' && ch <= '9') {
+      if (parts.length < 3 && cur.length === 2) parts.push(ch);
+      else if (parts.length < 3 || cur.length < 4) parts[parts.length - 1] = cur + ch;
+    } else if ('./- '.includes(ch) && parts.length < 3 && cur) {
+      parts[parts.length - 1] = cur.padStart(2, '0'); // 5. → 05.
+      parts.push('');
+    }
+  }
+  el.value = parts.join('.');
+}
+// ช่องวันที่ (พ.ศ. DD.MM.YY) พิมพ์เองได้ หรือกด 📅 เลือกจากปฏิทินภาษาไทย
+function dateFieldHtml(i, value) {
+  return `<div style="margin-top:4px;display:flex;justify-content:center;align-items:center;gap:4px">
+    <input id="tbl-date-${i}" value="${value}" placeholder="DD.MM.YY" inputmode="numeric" maxlength="10" oninput="formatDateInput(this);tblMarkDirty(${i})" style="width:90px;padding:3px 6px;border:1.5px solid #e5e7eb;border-radius:6px;font-size:0.75rem;font-family:monospace;text-align:center;color:#6b7280">
+    <button type="button" title="เลือกวันที่จากปฏิทิน" aria-label="เลือกวันที่จากปฏิทิน" onclick="openCalendar(${i}, this)" style="padding:2px 4px;border:1.5px solid #e5e7eb;border-radius:6px;background:white;font-size:0.85rem;cursor:pointer">📅</button>
+  </div>`;
+}
+const TH_MONTHS = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+let calState = null; // { i, year (ค.ศ.), month (0-11) }
+function parseThaiDate(text) {
+  const m = (text || '').trim().match(/^(\d{1,2})[./](\d{1,2})[./](\d{2}|\d{4})$/);
+  if (!m) return null;
+  let y = Number(m[3]);
+  if (y < 100) y += 2500;
+  if (y > 2400) y -= 543;
+  return new Date(y, Number(m[2]) - 1, Number(m[1]));
+}
+function openCalendar(i, btn) {
+  closeCalendar();
+  // เปิดตรงกับวันที่ที่มีอยู่ในช่อง ถ้าไม่มีใช้เดือนปัจจุบัน
+  const d = parseThaiDate(document.getElementById('tbl-date-'+i).value) || new Date();
+  calState = { i, year: d.getFullYear(), month: d.getMonth() };
+  const box = document.createElement('div');
+  box.id = 'th-calendar';
+  box.style.cssText = 'position:absolute;z-index:10000;width:252px;padding:10px;background:white;border:1.5px solid #e5e7eb;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,0.18);font-size:0.8rem';
+  document.body.appendChild(box);
+  renderCalendar();
+  const r = btn.getBoundingClientRect();
+  const fitsBelow = r.bottom + box.offsetHeight + 4 <= window.innerHeight;
+  const top = fitsBelow || r.top < box.offsetHeight + 4 ? r.bottom + 4 : r.top - box.offsetHeight - 4;
+  const left = Math.max(4, Math.min(r.left, document.documentElement.clientWidth - box.offsetWidth - 4));
+  box.style.top = (top + window.scrollY) + 'px';
+  box.style.left = (left + window.scrollX) + 'px';
+}
+function renderCalendar() {
+  const { i, year, month } = calState;
+  const picked = parseThaiDate(document.getElementById('tbl-date-'+i).value);
+  const today = new Date();
+  const same = (a, day) => a && a.getFullYear() === year && a.getMonth() === month && a.getDate() === day;
+  const nav = 'border:none;background:#f1f5f9;border-radius:6px;padding:3px 9px;cursor:pointer';
+  const sel = 'border:1.5px solid #e5e7eb;border-radius:6px;padding:2px;font-family:inherit;font-size:0.8rem';
+  const months = TH_MONTHS.map((n, k) => `<option value="${k}" ${k === month ? 'selected' : ''}>${n}</option>`).join('');
+  let years = '';
+  const lastYear = Math.max(today.getFullYear() + 5, year);
+  for (let y = Math.min(today.getFullYear() - 10, year); y <= lastYear; y++) {
+    years += `<option value="${y}" ${y === year ? 'selected' : ''}>${y + 543}</option>`;
+  }
+  let cells = ['อา','จ','อ','พ','พฤ','ศ','ส'].map(n => `<div style="text-align:center;color:#9ca3af">${n}</div>`).join('');
+  cells += '<div></div>'.repeat(new Date(year, month, 1).getDay());
+  const days = new Date(year, month + 1, 0).getDate();
+  for (let day = 1; day <= days; day++) {
+    const look = same(picked, day) ? 'background:#16a34a;color:white' : 'background:white;color:#111827';
+    const ring = same(today, day) ? '#16a34a' : 'transparent';
+    cells += `<button type="button" onclick="pickDate(${day})" style="padding:4px 0;border:1.5px solid ${ring};border-radius:6px;cursor:pointer;${look}">${day}</button>`;
+  }
+  document.getElementById('th-calendar').innerHTML = `
+    <div style="display:flex;gap:4px;align-items:center;justify-content:space-between;margin-bottom:8px">
+      <button type="button" aria-label="เดือนก่อน" onclick="moveCalendar(calState.year, calState.month - 1)" style="${nav}">‹</button>
+      <select aria-label="เดือน" onchange="moveCalendar(calState.year, Number(this.value))" style="${sel}">${months}</select>
+      <select aria-label="ปี พ.ศ." onchange="moveCalendar(Number(this.value), calState.month)" style="${sel}">${years}</select>
+      <button type="button" aria-label="เดือนถัดไป" onclick="moveCalendar(calState.year, calState.month + 1)" style="${nav}">›</button>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px">${cells}</div>
+    <button type="button" onclick="pickToday()" style="${nav};width:100%;margin-top:8px">วันนี้</button>`;
+}
+function moveCalendar(year, month) {
+  const d = new Date(year, month, 1);
+  calState.year = d.getFullYear();
+  calState.month = d.getMonth();
+  renderCalendar();
+}
+function pickDate(day) {
+  const { i, year, month } = calState;
+  const dd = String(day).padStart(2,'0');
+  const mm = String(month+1).padStart(2,'0');
+  document.getElementById('tbl-date-'+i).value = `${dd}.${mm}.${String(year+543).slice(-2)}`;
+  closeCalendar();
+  tblMarkDirty(i);
+}
+function pickToday() {
+  const now = new Date();
+  calState.year = now.getFullYear();
+  calState.month = now.getMonth();
+  pickDate(now.getDate());
+}
+function closeCalendar() {
+  document.getElementById('th-calendar')?.remove();
+}
+document.addEventListener('mousedown', e => { if (!e.target.closest('#th-calendar')) closeCalendar(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCalendar(); });
 function tblSave(i) {
   const val = document.getElementById('tbl-status-'+i).value;
   requests[i].status = val;
